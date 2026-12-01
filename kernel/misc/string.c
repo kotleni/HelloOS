@@ -121,6 +121,8 @@ void parse_args(const char *argsString, int *argc, char *argv[]) {
 
     // Iterate through the string
     for (int i = 0; argsString[i] != '\0';) {
+        if(*argc >= 16)
+            break;
         // Skip leading spaces
         while (argsString[i] == ' ') {
             ++i;
