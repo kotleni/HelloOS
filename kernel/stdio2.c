@@ -4,6 +4,7 @@ static inline void parse_path(char *path, char **args, int *argc) {
     int len = strlen(path);
 
     char *buff = malloc(sizeof(char) * 32);
+    buff[0] = '\0';
     for(int i = 0; i < len; i++) {
         char ch = path[i];
         
@@ -12,20 +13,30 @@ static inline void parse_path(char *path, char **args, int *argc) {
             case '/':
                 if(strlen(buff) == 0) break;
 
-                args[(*argc)++] = buff;
-                buff = malloc(sizeof(char) * 32);
+                if(*argc < 8) {
+                    args[(*argc)++] = buff;
+                    buff = malloc(sizeof(char) * 32);
+                    buff[0] = '\0';
+                }
                 break;
             default:
-                char str[2];
-                str[0] = ch;
-                str[1] = '\0';
-                strcat(buff, str);
+                if(strlen(buff) < 31) {
+                    char str[2];
+                    str[0] = ch;
+                    str[1] = '\0';
+                    strcat(buff, str);
+                }
                 break;
         }
     }
 
     if(strlen(buff) > 0) {
-        args[(*argc)++] = buff;
+        if(*argc < 8)
+            args[(*argc)++] = buff;
+        else
+            free(buff);
+    } else {
+        free(buff);
     }
 }
 
@@ -38,6 +49,10 @@ static inline int entry_for_path(f32 *master_fs, char *path, dir_entry *entry) {
     populate_root_dir(master_fs, &dir);
     int found_file = 0;
     if(path[0] != '/') {
+        for(int ci = 0; ci < path_argc; ci++)
+            free(path_args[ci]);
+        free(path_args);
+        free_directory(master_fs, &dir);
         return found_file;
     }
 
@@ -67,20 +82,30 @@ static inline int entry_for_path(f32 *master_fs, char *path, dir_entry *entry) {
         }
         if(!found) {
             free_directory(master_fs, &dir);
+            for(int ci = 0; ci < path_argc; ci++)
+                free(path_args[ci]);
+            free(path_args);
             return 0;
         }
     }
 
     free_directory(master_fs, &dir);
+    for(int ci = 0; ci < path_argc; ci++)
+        free(path_args[ci]);
+    free(path_args);
     return 1;
 }
 
 FILE *fopen(char *pathname, char *mode) {
+    (void)mode;
     f32 *master_fs = fat_open(pathname);
+    if(!master_fs)
+        return NULL;
 
     dir_entry entry;
     if(!entry_for_path(master_fs, pathname, &entry)) {
         free(entry.name);
+        fat_close(master_fs);
         return NULL;
     }
     //kprintf("Got entry: %s [%d]\n", entry.name, entry.first_cluster);
@@ -97,10 +122,16 @@ FILE *fopen(char *pathname, char *mode) {
 }
 
 int fclose(FILE *stream) {
+    if(!stream)
+        return -1;
+    fat_close(stream->master_fs);
     free(stream);
+    return 0;
 }
 
 size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream) {
+    if(!ptr || !stream || size == 0 || nmemb == 0)
+        return 0;
     size_t bytes_to_read = size * nmemb;
     size_t bytes_read = 0;
 
@@ -112,7 +143,7 @@ size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream) {
         if(stream->buffptr + bytes_to_read > stream->master_fs->cluster_size) {
             // Need to read at least 1 more cluster
             size_t to_read_in_this_cluster = stream->master_fs->cluster_size - stream->buffptr;
-            memcpy(ptr + bytes_read, stream->currbuf + stream->buffptr, to_read_in_this_cluster);
+            memcpy((uint8_t*)ptr + bytes_read, stream->currbuf + stream->buffptr, to_read_in_this_cluster);
             bytes_read += to_read_in_this_cluster;
             //printf("buffptr = 0\n");
             stream->buffptr = 0;
@@ -130,7 +161,7 @@ size_t fread(void *ptr, size_t size, size_t nmemb, FILE *stream) {
         }
         else {
             //printf("buffptr: %d\n", stream->buffptr);
-            memcpy(ptr + bytes_read, stream->currbuf + stream->buffptr, bytes_to_read);
+            memcpy((uint8_t*)ptr + bytes_read, stream->currbuf + stream->buffptr, bytes_to_read);
             bytes_read += bytes_to_read;
             stream->buffptr += bytes_to_read;
             bytes_to_read = 0;
