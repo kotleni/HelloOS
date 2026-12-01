@@ -15,29 +15,28 @@ uint8_t ata_identify() {
     outb(ATA_PRIMARY_LBA_HI, 0);
     inb(ATA_PRIMARY_COMM_REGSTAT);
     outb(ATA_PRIMARY_COMM_REGSTAT, 0xEC);
-    outb(ATA_PRIMARY_COMM_REGSTAT, 0xE7);
 
     // Read the status port. If it's zero, the drive does not exist.
     uint8_t status = inb(ATA_PRIMARY_COMM_REGSTAT);
 
     //printf("Waiting for status.\n");
+    uint32_t timeout = 0;
     while(status & STAT_BSY) {
-        uint32_t i = 0;
-        while(1) {
-            //printf("Printing stuff %d\n", i);
-            i++;
-        }
-        for(i = 0; i < 0x0FFFFFFF; i++) {}
-        //rintf("Checking regstat.\n");
+        for(uint32_t i = 0; i < 0x10000; i++) {}
         status = inb(ATA_PRIMARY_COMM_REGSTAT);
+        if(++timeout > 1000)
+            return 0;
     }
     
     if(status == 0) return 0;
 
     //printf("Status indicates presence of a drive. Polling while STAT_BSY... ");
+    timeout = 0;
     while(status & STAT_BSY) {
       //printf("\ninb(ATA_PRIMARY_COMM_REGSTAT);... ");
       status = inb(ATA_PRIMARY_COMM_REGSTAT);
+      if(++timeout > 1000000)
+          return 0;
     }
     //printf("Done.\n");
 
@@ -50,8 +49,11 @@ uint8_t ata_identify() {
 
     //printf("Waiting for ERR or DRQ.\n");
     // Wait for ERR or DRQ
+    timeout = 0;
     while(!(status & (STAT_ERR | STAT_DRQ))) {
         status = inb(ATA_PRIMARY_COMM_REGSTAT);
+        if(++timeout > 1000000)
+            return 0;
     }
 
     if(status & STAT_ERR) {
@@ -78,9 +80,10 @@ bool ata_pio_read28(uint32_t LBA, uint8_t sectorcount, uint8_t *target) {
     outb(ATA_PRIMARY_LBA_HI, (LBA >> 16) & 0xFF);
     outb(ATA_PRIMARY_COMM_REGSTAT, 0x20);
 
-    uint8_t i;
+    uint32_t i;
     for(i = 0; i < sectorcount; i++) {
         // POLL!
+        uint32_t timeout = 0;
         while(1) {
             uint8_t status = inb(ATA_PRIMARY_COMM_REGSTAT);
             if(status & STAT_DRQ) {
@@ -89,10 +92,12 @@ bool ata_pio_read28(uint32_t LBA, uint8_t sectorcount, uint8_t *target) {
             } else if(status & STAT_ERR) {
                 return false;
             }
+            if(++timeout > 1000000)
+                return false;
         } 
         // Transfer the data!
         insw(ATA_PRIMARY_DATA, (void *)target, 256);
-        target += 256;
+        target += 512;
     }
 
     return true;
@@ -112,9 +117,10 @@ bool ata_pio_read48(uint64_t LBA, uint16_t sectorcount, uint8_t *target) {
     outb(ATA_PRIMARY_COMM_REGSTAT, 0x24);                   // READ SECTORS EXT
 
 
-    uint8_t i;
+    uint32_t i;
     for(i = 0; i < sectorcount; i++) {
         // POLL!
+        uint32_t timeout = 0;
         while(1) {
             uint8_t status = inb(ATA_PRIMARY_COMM_REGSTAT);
             if(status & STAT_DRQ) {
@@ -123,10 +129,12 @@ bool ata_pio_read48(uint64_t LBA, uint16_t sectorcount, uint8_t *target) {
             } else if(status & STAT_ERR) {
                 return false;
             }
+            if(++timeout > 1000000)
+                return false;
         }
         // Transfer the data!
         insw(ATA_PRIMARY_DATA, (void *)target, 256);
-        target += 256;
+        target += 512;
     }
     return true;
 }
@@ -143,11 +151,12 @@ bool ata_pio_write48(uint64_t LBA, uint16_t sectorcount, uint8_t *target) {
     outb(ATA_PRIMARY_LBA_LO, LBA & 0xFF);                   // LBA1
     outb(ATA_PRIMARY_LBA_MID, (LBA >> 8) & 0xFF);           // LBA2
     outb(ATA_PRIMARY_LBA_HI, (LBA >> 16) & 0xFF);           // LBA3
-    outb(ATA_PRIMARY_COMM_REGSTAT, 0x34);                   // READ SECTORS EXT
+    outb(ATA_PRIMARY_COMM_REGSTAT, 0x34);                   // WRITE SECTORS EXT
 
-    uint8_t i;
-    for(i = 0; i < sectorcount; i++) {
+    uint32_t j;
+    for(j = 0; j < sectorcount; j++) {
         // POLL!
+        uint32_t timeout = 0;
         while(1) {
             uint8_t status = inb(ATA_PRIMARY_COMM_REGSTAT);
             if(status & STAT_DRQ) {
@@ -156,16 +165,22 @@ bool ata_pio_write48(uint64_t LBA, uint16_t sectorcount, uint8_t *target) {
             } else if(status & STAT_ERR) {
                 return false;
             }
+            if(++timeout > 1000000)
+                return false;
         }
         // Transfer the data!
         outsw(ATA_PRIMARY_DATA, (void *)target, 256);
-        target += 256;
+        target += 512;
     }
 
     // Flush the cache.
     outb(ATA_PRIMARY_COMM_REGSTAT, 0xE7);
     // Poll for BSY.
-    while(inb(ATA_PRIMARY_COMM_REGSTAT) & STAT_BSY) {}
+    uint32_t flush_timeout = 0;
+    while(inb(ATA_PRIMARY_COMM_REGSTAT) & STAT_BSY) {
+        if(++flush_timeout > 1000000)
+            return false;
+    }
     
     return true;
 }
