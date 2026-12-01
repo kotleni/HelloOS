@@ -1,6 +1,7 @@
 #include <kernel.h>
 #include <misc/string.h>
 #include <misc/malloc.h>
+#include <misc/memory.h>
 
 int chx = 1;
 int chy = 1;
@@ -32,9 +33,14 @@ void _putchnoswap(char ch) {
 		return;
 	}
 
+	int max_cols = canvas.width / 9;
+	if(max_cols <= 0)
+		max_cols = 80;
+	if(chx >= max_cols)
+		_newline();
+
 	canvas_drawchar(ch, chx, chy, _outputfg, _outputbg);
 	chx++;
-	// TODO
 }
 
 void _puts(char *str) {
@@ -63,15 +69,25 @@ void _pushcursor(int x, int y) {
 void _newline() {
 	chx = 0;
 	chy++;
+
+	int max_rows = canvas.height / 16;
+	if(max_rows <= 0)
+		max_rows = 25;
+	if(chy >= max_rows) {
+		int line_px = 16;
+		int scroll_bytes = line_px * canvas.pitch;
+		int total = canvas.height * canvas.pitch;
+		if(scroll_bytes < total) {
+			memcpy(canvas.backbuffer, canvas.backbuffer + scroll_bytes, total - scroll_bytes);
+			memset(canvas.backbuffer + (total - scroll_bytes), 0, scroll_bytes);
+		}
+		chy = max_rows - 1;
+		canvas_swap();
+	}
 }
 
 void _clearscreen() {
-	// TODO: Rewrite to memset?
-	for(int x = 0; x < canvas.width; x++) {
-		for(int y = 0; y < canvas.height; y++) {
-			canvas_drawpixel(x, y, 0x000000);
-		}
-	}
+	memset(canvas.backbuffer, 0, canvas.height * canvas.pitch);
 	canvas_swap();
 }
 
@@ -82,10 +98,13 @@ int printf(char *fmt, ...) {
 	int out = vasprintf(buf, fmt, args);
 	/* We're done with our arguments */
 	va_end(args);
+	if(out > 1023)
+		out = 1023;
     for(int i = 0; i < out; i += 1) {
-        _putch(buf[i]);
+        _putchnoswap(buf[i]);
 		serial_writec(buf[i]);
     }
+	canvas_swap();
 	return out;
 }
 
@@ -97,10 +116,13 @@ int kprintf(char *fmt, ...) {
 	int out = vasprintf(buf, fmt, args);
 	/* We're done with our arguments */
 	va_end(args);
+	if(out > 1023)
+		out = 1023;
     for(int i = 0; i < out; i += 1) {
-        _putch(buf[i]);
+        _putchnoswap(buf[i]);
 		serial_writec(buf[i]);
     }
+	canvas_swap();
 	return out;
 }
 
@@ -115,10 +137,9 @@ void kpanic(char* message) {
 void kassert(bool is_ok, char* fail_message) {
 	if(is_ok) return;
 
-	char title[] = "ASSERT FAIED:\n";
-
 	int msg_len = strlen(fail_message);
-	char* line = malloc((sizeof(char) * msg_len) + sizeof(title));
+	char* line = malloc((sizeof(char) * msg_len) + 16);
+	line[0] = '\0';
 	strcat(line, "ASSERT FAIED:\n");
 	strcat(line, fail_message);
 	kpanic(line);
@@ -144,10 +165,10 @@ void kreadl(char* input) {
             	_pushcursor(-1, 0);
 				break;
 			default:
-				char str[2];
-				str[0] = key->ascii;
-				str[1] = '\0';
-				strcat(input, str);
+				if(cursor >= 63)
+					break;
+				input[cursor] = key->ascii;
+				input[cursor + 1] = '\0';
             	_putch(key->ascii);
 
             	cursor += 1;
