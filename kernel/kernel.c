@@ -1,4 +1,6 @@
 #include <kernel.h>
+#include <misc/string.h>
+#include <misc/malloc.h>
 
 int chx = 1;
 int chy = 1;
