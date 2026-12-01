@@ -25,15 +25,17 @@ void* malloc(size_t size) {
     }
 
     // First, try to find free-ed node with good size
-    for(uint32_t i; i < next_node_index; i++) {
-        if(nodes[i].size <= size && nodes[i].is_free) {
+    for(uint32_t i = 0; i < next_node_index; i++) {
+        if(nodes[i].is_free && nodes[i].size >= size) {
+            nodes[i].is_free = false;
             return nodes[i].ptr;
         }
     }
 
     // If not found, create new node
-    if(next_node_index >= MAX_MEM_NODES_COUNT-1) {
+    if(next_node_index >= MAX_MEM_NODES_COUNT) {
         kpanic("All nodes are used!");
+        return NULL;
     }
 
     void* ptr = (void*)free_ptr;
@@ -58,7 +60,7 @@ void* realloc(void* oldptr, size_t size) {
 }
 
 void free(void *fre) {
-	for(uint32_t i; i < next_node_index; i++) {
+	for(uint32_t i = 0; i < next_node_index; i++) {
         if(nodes[i].ptr == fre) {
             nodes[i].is_free = true;
         }
