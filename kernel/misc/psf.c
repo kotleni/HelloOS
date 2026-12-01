@@ -1,6 +1,7 @@
 #include <misc/psf.h>
+#include <misc/malloc.h>
 
-uint16_t *unicode;
+uint16_t *unicode = NULL;
 
 void psf_load() {
     uint16_t glyph = 0;
@@ -20,8 +21,8 @@ void psf_load() {
     );
     /* allocate memory for translation table */
     unicode = malloc(USHRT_MAX * 2);
-    while(s>_binary_system_8x16_psf_end) {
-        uint16_t uc = (uint16_t)((unsigned char *)s[0]);
+    while(s < &_binary_system_8x16_psf_end) {
+        uint16_t uc = (uint8_t)s[0];
         if(uc == 0xFF) {
             glyph++;
             s++;
