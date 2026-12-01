@@ -232,6 +232,13 @@ void new_shell() {
 			for(;;) {
 				__asm__ volatile("hlt");
 			}
+		} else if(strcmp(cmd, "panic") == 0) {
+			char *msg = strchr(input, ' ');
+			if(msg)
+				msg = trim(msg);
+			if(!msg || *msg == '\0')
+				msg = "Kernel panic requested";
+			kpanic(msg);
 		} else {
 			printf("Unknown command: %s\n", cmd);
 		}
