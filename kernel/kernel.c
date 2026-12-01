@@ -28,6 +28,8 @@ void _putch(char ch) {
 }
 
 void _putchnoswap(char ch) {
+	if(!canvas.backbuffer)
+		return;
 	if(ch == '\n') {
 		_newline();
 		return;

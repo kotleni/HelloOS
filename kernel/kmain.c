@@ -11,7 +11,8 @@ multiboot_info_t *mbi;
 void print_bootinfo() {
 	printf("[BOOTLOADER REPORTED INFO]\n");
 
-	printf("Bootloader: %s\n", mbi->boot_loader_name);
+	if(MULTIBOOT_CHECK_FLAG(mbi->flags, MULTIBOOT_INFO_BOOT_LOADER_NAME))
+		printf("Bootloader: %s\n", (char*)mbi->boot_loader_name);
 
 	printf("Kernel base addr: 0x%x\n", _kernel_base);
 	printf("Kernel end addr: 0x%x\n", _malloc_base);
@@ -26,13 +27,16 @@ void print_bootinfo() {
 		printf("  bpp   : %d\n", mbi->framebuffer_bpp);
 	}
 
-	if(MULTIBOOT_CHECK_FLAG(mbi->flags, MULTIBOOT_INFO_FRAMEBUFFER_INFO)) {
+	if(MULTIBOOT_CHECK_FLAG(mbi->flags, MULTIBOOT_INFO_VBE_INFO)) {
 		printf("VBE mode: 0x%x\n", mbi->vbe_mode);
 	}
 
 	if(MULTIBOOT_CHECK_FLAG(mbi->flags, MULTIBOOT_INFO_CMDLINE)) {
-		printf("Kernel arguments: %s\n", mbi->cmdline);
+		printf("Kernel arguments: %s\n", (char*)mbi->cmdline);
 	}
+
+	if(!MULTIBOOT_CHECK_FLAG(mbi->flags, MULTIBOOT_INFO_MEM_MAP))
+		return;
 
     /* Loop through the memory map and display the values */
     int totalSize = 0;
@@ -201,18 +205,12 @@ void init_early(unsigned long magic, unsigned long addr) {
 
   	mbi = (multiboot_info_t *) addr;
 
-    /* Loop through the memory map and display the values */
-    int totalSize = 0;
-    int i;
-    for(i = 0; i < mbi->mmap_length; i += sizeof(multiboot_memory_map_t)) {
-        multiboot_memory_map_t* mmmt = 
-            (multiboot_memory_map_t*) (mbi->mmap_addr + i);
-
-        printf("Start Addr: %x | Length: %x | Size: %x | Type: %d\n",
-           mmmt->addr, mmmt->len, mmmt->size, mmmt->type);
-
-        if(mmmt->type == MULTIBOOT_MEMORY_AVAILABLE) {
-            totalSize += mmmt->len;
+    if(MULTIBOOT_CHECK_FLAG(mbi->flags, MULTIBOOT_INFO_MEM_MAP)) {
+        int i;
+        for(i = 0; i < mbi->mmap_length; i += sizeof(multiboot_memory_map_t)) {
+            multiboot_memory_map_t* mmmt =
+                (multiboot_memory_map_t*) (mbi->mmap_addr + i);
+            (void)mmmt;
         }
     }
 
