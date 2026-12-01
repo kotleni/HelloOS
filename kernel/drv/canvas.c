@@ -4,8 +4,7 @@ canvas_t canvas;
 
 void canvas_init(uint8_t* framebuffer, int width, int height, int bpp, int pitch) {
     canvas.framebuffer = framebuffer;
-    int pixelwidth = bpp / 8;
-    canvas.backbuffer = (uint8_t*)malloc(sizeof(uint8_t) * (width*pixelwidth+height*pitch));
+    canvas.backbuffer = (uint8_t*)malloc(sizeof(uint8_t) * (height * pitch));
     canvas.width = width;
     canvas.height = height;
     canvas.bpp = bpp;
@@ -19,12 +18,13 @@ uint8_t* canvas_getbuffer() {
 }
 
 void canvas_swap() {
-    int pixelwidth = canvas.bpp / 8;
-    int len = (canvas.width*pixelwidth+canvas.height*canvas.pitch);
+    int len = canvas.height * canvas.pitch;
     memcpy(canvas.framebuffer, canvas_getbuffer(), len);
 }
 
 void canvas_drawpixel(int x,int y, int color) {
+	if(x < 0 || y < 0 || x >= canvas.width || y >= canvas.height)
+		return;
 	int pixelwidth = canvas.bpp / 8;
 
     unsigned where = x*pixelwidth + y*canvas.pitch;
@@ -34,14 +34,12 @@ void canvas_drawpixel(int x,int y, int color) {
 }
 
 void canvas_fillrect(int x, int y, int w, int h, int color) {
-    unsigned char *where = canvas_getbuffer();
     int i, j;
 
-    for (i = 0; i < w; i++) {
-        for (j = 0; j < h; j++) {
-            canvas_drawpixel(x + j, y + i, color);
+    for (j = 0; j < h; j++) {
+        for (i = 0; i < w; i++) {
+            canvas_drawpixel(x + i, y + j, color);
         }
-        where += canvas.pitch;
     }
 }
 
