@@ -3,15 +3,14 @@
 #include <misc/string.h>
 
 // add string ot string
-int strcat_i;
 void strcat(char* s, const char* t){
-    strcat_i = 0;
+    int i = 0;
 
-    while (s[strcat_i] != '\0')
-        strcat_i++;
+    while (s[i] != '\0')
+        i++;
     while (*t != '\0')
-        s[strcat_i++] = *t++;
-    s[strcat_i] = '\0';
+        s[i++] = *t++;
+    s[i] = '\0';
 }
 
 // get string len
@@ -65,6 +64,7 @@ char* itoa(int n){
         s[i++] = '-';
     s[i] = '\0';
     reverse(s);
+    return s;
 }
 
 // memset
