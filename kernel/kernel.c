@@ -129,6 +129,14 @@ int kprintf(char *fmt, ...) {
 }
 
 void kpanic(char* message) {
+    const char *p1 = "\n========[PANIC]========\n";
+    const char *p2 = "\n=======================\n";
+    for(const char *s = p1; *s; s++)
+        serial_writec(*s);
+    for(const char *s = message; *s; s++)
+        serial_writec(*s);
+    for(const char *s = p2; *s; s++)
+        serial_writec(*s);
     _puts("\n========[PANIC]========\n");
     _puts(message);
     _puts("\n=======================\n");

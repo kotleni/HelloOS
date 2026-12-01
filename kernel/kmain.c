@@ -234,6 +234,8 @@ void motd() {
 void kmain(unsigned long magic, unsigned long addr) {
 	init_early(magic, addr);
     {
+    	if(!MULTIBOOT_CHECK_FLAG(mbi->flags, MULTIBOOT_INFO_FRAMEBUFFER_INFO))
+    		kpanic("No framebuffer from bootloader (boot with GRUB + gfxpayload)!");
     	canvas_init(
 			(uint8_t*)mbi->framebuffer_addr,
 			mbi->framebuffer_width,
