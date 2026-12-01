@@ -66,7 +66,7 @@ static inline int entry_for_path(f32 *master_fs, char *path, dir_entry *entry) {
         for(int entryi = 0; entryi < dir.num_entries; entryi++) {
             currentry = &dir.entries[entryi];
             //kprintf("strcmp('%s', '%s')\n", currentry->name, name);
-            if(strcmp(currentry->name, name) == 0) {
+            if(strcasecmp(currentry->name, name) == 0) {
                 if(entry->name) free(entry->name);
                 *entry = *currentry;
                 // TODO: Make sure this doesn't leak. Very dangerous:

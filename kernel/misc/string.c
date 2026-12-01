@@ -37,6 +37,24 @@ int strcmp(const char * str1, const char * str2) {
     return *str1 - *str2;
 }
 
+static char upcase(char c) {
+    if(c >= 'a' && c <= 'z')
+        return c - 32;
+    return c;
+}
+
+int strcasecmp(const char *s1, const char *s2) {
+    while(*s1 && *s2) {
+        char c1 = upcase(*s1);
+        char c2 = upcase(*s2);
+        if(c1 != c2)
+            return (int)(unsigned char)c1 - (int)(unsigned char)c2;
+        s1++;
+        s2++;
+    }
+    return (int)(unsigned char)upcase(*s1) - (int)(unsigned char)upcase(*s2);
+}
+
 // reverse string
 void reverse(char s[]){
     int i, j;
