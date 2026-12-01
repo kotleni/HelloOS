@@ -500,7 +500,6 @@ f32 *fat_open(char *path) {
 }
 
 void fat_close(f32* fs) {
-    kprintf("Destroying FAT32 filesystem.\n");
     free(fs->FAT);
     free(fs);
 }
