@@ -18,6 +18,8 @@ uint8_t* canvas_getbuffer() {
 }
 
 void canvas_swap() {
+    if(!canvas.framebuffer || !canvas.backbuffer)
+        return;
     int len = canvas.height * canvas.pitch;
     memcpy(canvas.framebuffer, canvas_getbuffer(), len);
 }
