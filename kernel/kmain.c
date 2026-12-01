@@ -221,6 +221,17 @@ void new_shell() {
 				else if(rmc == -2)
 					printf("rm: is a directory\n");
 			}
+		} else if(strcmp(cmd, "reboot") == 0) {
+			outb(0x64, 0xFE);
+			port_word_out(0x604, 0x2000);
+			printf("Reboot failed\n");
+		} else if(strcmp(cmd, "poweroff") == 0) {
+			port_word_out(0x604, 0x2000);
+			port_word_out(0xB004, 0x2000);
+			printf("It is now safe to turn off your computer\n");
+			for(;;) {
+				__asm__ volatile("hlt");
+			}
 		} else {
 			printf("Unknown command: %s\n", cmd);
 		}
