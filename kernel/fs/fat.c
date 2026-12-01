@@ -92,7 +92,7 @@ uint32_t get_next_cluster_id(f32 *fs, uint32_t cluster) { // static
 
 static char *parse_long_name(uint8_t *entries, uint8_t entry_count) {
     // each entry can hold 13 characters.
-    char *name = malloc(entry_count * 13);
+    char *name = malloc(entry_count * 13 + 1);
     int i, j;
     for(i = 0; i < entry_count; i++) {
         uint8_t *entry = entries + (i * 32);
@@ -127,6 +127,7 @@ static char *parse_long_name(uint8_t *entries, uint8_t entry_count) {
             name_offset++;
         }
     }
+    name[entry_count * 13] = '\0';
     return name;
 }
 
@@ -218,7 +219,7 @@ void populate_dir(f32 *fs, directory *dir, uint32_t cluster) {
         dir->entries = realloc(dir->entries, max_dirs * sizeof (dir_entry));
         // Double the size in case we need to read a directory entry that
         // spans the bounds of a cluster.
-        uint8_t root_cluster[fs->cluster_size * 2];
+        uint8_t *root_cluster = malloc(fs->cluster_size * 2);
         getCluster(fs, root_cluster, cluster);
 
         uint8_t *entry = root_cluster;
@@ -242,6 +243,7 @@ void populate_dir(f32 *fs, directory *dir, uint32_t cluster) {
 
             entry_count++;
         }
+        free(root_cluster);
         cluster = get_next_cluster_id(fs, cluster);
         if(cluster >= EOC) break;
     }
@@ -371,8 +373,8 @@ uint8_t *readFile(f32 *fs, dir_entry *dirent) {
     uint8_t *filecurrptr = file;
     uint32_t cluster = dirent->first_cluster;
     uint32_t copiedbytes = 0;
+    uint8_t *cbytes = malloc(fs->cluster_size);
     while(1) {
-        uint8_t cbytes[fs->cluster_size];
         getCluster(fs, cbytes, cluster);
 
         uint32_t remaining = dirent->file_size - copiedbytes;
@@ -386,6 +388,7 @@ uint8_t *readFile(f32 *fs, dir_entry *dirent) {
         cluster = get_next_cluster_id(fs, cluster);
         if(cluster >= EOC) break;
     }
+    free(cbytes);
     return file;
 }
 
@@ -451,6 +454,7 @@ uint32_t count_free_clusters(f32 *fs) {
 
 bool fat_init() {
     kprintf("FAT driver initialized.\n");
+    return true;
 }
 
 f32 *fat_open(char *path) {
