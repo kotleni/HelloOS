@@ -14,17 +14,23 @@ KeyboardKey* k;
 // wait keypress unsafe
 KeyboardKey* keyboard_read_unsafe() {
     while(!(port_byte_in(0x64) & 0x01)){
-        port_byte_out(0x20 , 0x20);
     }
 
     k->num = port_byte_in(0x60);
-    k->ascii = sc_ascii[k->num];
+    if(k->num < sizeof(sc_ascii))
+        k->ascii = sc_ascii[k->num];
+    else
+        k->ascii = '?';
+    port_byte_out(0x20, 0x20);
+    return k;
 }
 
 // wait keypress
 KeyboardKey* keyboard_read() {
     for(;;){
         keyboard_read_unsafe();
+        if(k->num & 0x80)
+            continue;
         if(k->num <= SC_MAX && k->num > SC_MIN)
             return k;
     }
