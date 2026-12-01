@@ -31,21 +31,17 @@ section .text
 
 global start
 extern kmain
+extern gdt_flush
 extern _bss_start
 extern _bss_end
 
 start:
-  ; disable interrupts
   cli
-
-  ; set stack to top of reserved area
-  mov esp, stack_space
-
-  ; save multiboot magic (eax) and info addr (ebx):
-  ; rep stosd below clobbers eax/ecx/edi, and the stack
-  ; lives inside .bss so we must not push before zeroing
   mov esi, eax
   mov edx, ebx
+  call gdt_flush
+
+  mov esp, stack_space
 
   ; enable FPU/SSE: clang emits movss/ucomiss/addss even for
   ; a simple float loop, which faults (#UD -> triple fault ->

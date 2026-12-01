@@ -1,6 +1,7 @@
 /* HelloOS */
 #include <kernel.h>
 #include <stdio2.h>
+#include <drv/idt.h>
 
 extern uint8_t _kernel_base[];
 extern uint8_t _malloc_base[];
@@ -193,7 +194,8 @@ void new_shell() {
 
 /* Init early stuff */
 void init_early(unsigned long magic, unsigned long addr) {
-    serial_init(); // Serial can work without anything
+    serial_init();
+    idt_init();
 
     /* Check multiboot magic */
   	if(magic != MULTIBOOT_BOOTLOADER_MAGIC) {

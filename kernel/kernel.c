@@ -129,6 +129,7 @@ int kprintf(char *fmt, ...) {
 }
 
 void kpanic(char* message) {
+    __asm__ volatile("cli");
     const char *p1 = "\n========[PANIC]========\n";
     const char *p2 = "\n=======================\n";
     for(const char *s = p1; *s; s++)
@@ -141,7 +142,9 @@ void kpanic(char* message) {
     _puts(message);
     _puts("\n=======================\n");
 
-    for(;;) {}
+    for(;;) {
+        __asm__ volatile("hlt");
+    }
 }
 
 void kassert(bool is_ok, char* fail_message) {

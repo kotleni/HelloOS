@@ -36,6 +36,8 @@ pack:
 base:
 	mkdir -p $(TMP_DIR)
 	nasm -f elf32 boot/boot.asm -o $(TMP_DIR)/boot.o
+	nasm -f elf32 boot/idt.asm -o $(TMP_DIR)/isr.o
+	nasm -f elf32 boot/gdt.asm -o $(TMP_DIR)/gdt.o
 	$(GCC_BIN) $(GCC_ARGS) -o $(TMP_DIR)/kmain.o -c kernel/kmain.c
 	$(GCC_BIN) $(GCC_ARGS) -o $(TMP_DIR)/keyboard.o -c kernel/drv/keyboard.c
 	$(GCC_BIN) $(GCC_ARGS) -o $(TMP_DIR)/serial.o -c kernel/drv/serial.c
@@ -50,5 +52,6 @@ base:
 	$(GCC_BIN) $(GCC_ARGS) -o $(TMP_DIR)/canvas.o -c kernel/drv/canvas.c
 	$(GCC_BIN) $(GCC_ARGS) -o $(TMP_DIR)/math.o -c kernel/math.c
 	$(GCC_BIN) $(GCC_ARGS) -o $(TMP_DIR)/kernel.o -c kernel/kernel.c
+	$(GCC_BIN) $(GCC_ARGS) -o $(TMP_DIR)/idt.o -c kernel/drv/idt.c
 	objcopy -O elf32-i386 -B i386 -I binary system.8x16.psf $(TMP_DIR)/font.o
-	$(LD_BIN) -m elf_i386 -T link.ld -o $(BLD_DIR)/kernel $(TMP_DIR)/font.o $(TMP_DIR)/math.o $(TMP_DIR)/boot.o $(TMP_DIR)/kmain.o $(TMP_DIR)/canvas.o $(TMP_DIR)/keyboard.o $(TMP_DIR)/serial.o $(TMP_DIR)/ata.o $(TMP_DIR)/ports.o $(TMP_DIR)/malloc.o $(TMP_DIR)/string.o $(TMP_DIR)/psf.o $(TMP_DIR)/memory.o $(TMP_DIR)/fat.o $(TMP_DIR)/stdio2.o $(TMP_DIR)/kernel.o
+	$(LD_BIN) -m elf_i386 -T link.ld -o $(BLD_DIR)/kernel $(TMP_DIR)/font.o $(TMP_DIR)/math.o $(TMP_DIR)/boot.o $(TMP_DIR)/gdt.o $(TMP_DIR)/isr.o $(TMP_DIR)/kmain.o $(TMP_DIR)/canvas.o $(TMP_DIR)/keyboard.o $(TMP_DIR)/serial.o $(TMP_DIR)/ata.o $(TMP_DIR)/ports.o $(TMP_DIR)/malloc.o $(TMP_DIR)/string.o $(TMP_DIR)/psf.o $(TMP_DIR)/memory.o $(TMP_DIR)/fat.o $(TMP_DIR)/stdio2.o $(TMP_DIR)/kernel.o $(TMP_DIR)/idt.o
