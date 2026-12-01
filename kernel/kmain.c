@@ -154,8 +154,6 @@ void test_menu() {
 void new_shell() {
 	char* input = malloc(sizeof(char) * 64);
 
-	char abc[32];
-	
 	for(;;) {
 		// Show shell prefix
 		_puts((char*) SHELL_PROMPT);
@@ -168,10 +166,12 @@ void new_shell() {
 		_newline();
 
 		// Parse arguments
-		char** args;
-		int argc;
+		char* args[16];
+		int argc = 0;
 		parse_args(input, &argc, args);
-        char* cmd = trim(args[0]);
+		if(argc == 0)
+			continue;
+		char* cmd = trim(args[0]);
 
 		if(strcmp(cmd, "bootinfo") == 0) {
 			print_bootinfo();
@@ -182,6 +182,8 @@ void new_shell() {
 		} else {
 			printf("Unknown command: %s\n", cmd);
 		}
+		for(int fi = 0; fi < argc; fi++)
+			free(args[fi]);
 	}
 }
 
@@ -222,6 +224,15 @@ void init_base() {
 	fat_init();
 }
 
+void motd() {
+	FILE *file = fopen("/etc/motd", "r");
+	kassert(file != NULL, "Motd file not found!");
+	char buff[256];
+	fread(buff, 256, 1, file);
+	printf("\n%s\n", buff);
+	fclose(file);
+}
+
 void kmain(unsigned long magic, unsigned long addr) {
 	init_early(magic, addr);
     {
@@ -240,16 +251,6 @@ void kmain(unsigned long magic, unsigned long addr) {
 
 	kprintf("Kernel successful loaded\n");
 
-	void motd() {
-        FILE *file = fopen("/etc/motd", "r");
-	    kassert(file != NULL, "Motd file not found!");
-	    char buff[256];
-	    fread(buff, 256, 1, file);
-        printf("\n%s\n", buff);
-	    fclose(file);
-    }
-
-    motd();
     motd();
 
     new_shell();
