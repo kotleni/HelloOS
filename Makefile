@@ -6,10 +6,13 @@ BASE_FS := basefs/
 GCC_BIN := i686-elf-gcc
 LD_BIN := i686-elf-ld
 
-GCC_ARGS := -m32 -I$(INC_DIR) -I/usr/include/efi/ -ffreestanding -nostdlib -nostartfiles
+GCC_ARGS := -m32 -I$(INC_DIR) -ffreestanding -nostdlib -nostartfiles -Wall -Wextra
 
 all:
 	echo Use another target instead.
+
+clean:
+	rm -rf $(BLD_DIR)/boot.o $(BLD_DIR)/*.o $(BLD_DIR)/kernel $(BLD_DIR)/fs.img $(BLD_DIR)/grub.iso
 	
 qemu:
 	qemu-system-x86_64 -nodefaults -m 512 -drive file=build/fs.img,index=0,if=ide,format=raw -bios /usr/share/ovmf/x64/OVMF.fd -vga std -serial stdio
@@ -31,6 +34,7 @@ pack:
 	sync
 
 base:
+	mkdir -p $(TMP_DIR)
 	nasm -f elf32 boot/boot.asm -o $(TMP_DIR)/boot.o
 	$(GCC_BIN) $(GCC_ARGS) -o $(TMP_DIR)/kmain.o -c kernel/kmain.c
 	$(GCC_BIN) $(GCC_ARGS) -o $(TMP_DIR)/keyboard.o -c kernel/drv/keyboard.c
