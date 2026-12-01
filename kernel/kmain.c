@@ -66,7 +66,7 @@ void test_drawing() {
     int width = canvas.width / scale;
     int height = canvas.height / scale;
 
-    for(float x = 0; x < 512; x++) {
+    for(int x = 0; x < 512; x++) {
 		_clearscreen();
 
         canvas_drawline(4, 4, canvas.width - 4, 4, 0xFFFFFF);

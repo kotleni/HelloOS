@@ -47,6 +47,17 @@ start:
   mov esi, eax
   mov edx, ebx
 
+  ; enable FPU/SSE: clang emits movss/ucomiss/addss even for
+  ; a simple float loop, which faults (#UD -> triple fault ->
+  ; reboot) when CR4.OSFXSR is clear
+  mov eax, cr0
+  and ax, 0xFFFB
+  or ax, 0x2
+  mov cr0, eax
+  mov eax, cr4
+  or ax, 0x600
+  mov cr4, eax
+
   ; zero .bss (uninitialized malloc nodes etc.)
   mov edi, _bss_start
   mov ecx, _bss_end
