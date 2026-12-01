@@ -31,14 +31,23 @@ section .text
 
 global start
 extern kmain
+extern _bss_start
+extern _bss_end
 
 start:
   ; disable interrupts
   cli
 
-  ; set stack 
+  ; set stack to top of reserved area
   mov esp, stack_space
-  ;add esp, STACK_SIZE
+
+  ; zero .bss (uninitialized malloc nodes etc.)
+  mov edi, _bss_start
+  mov ecx, _bss_end
+  sub ecx, edi
+  shr ecx, 2
+  xor eax, eax
+  rep stosd
 
   ; push magic and multiboot_info_t addr
   push ebx

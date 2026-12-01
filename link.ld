@@ -14,7 +14,13 @@ SECTIONS
 
     .text : 
     { 
+        *(.multiboot)
         *(.text) 
+    } :text
+
+    .rodata :
+    {
+        *(.rodata*)
     } :text
 
     .data : 
@@ -24,7 +30,10 @@ SECTIONS
 
     .bss : 
     {
+        PROVIDE (_bss_start = .);
         *(.bss)
+        *(COMMON)
+        PROVIDE (_bss_end = .);
         PROVIDE (_malloc_base = .);
     } :data
 }
