@@ -14,6 +14,11 @@ static void getSector(f32 *fs, uint8_t *buff, uint32_t sector, uint32_t count) {
     ata_pio_read48(sector, count, buff);
 }
 
+static void putSector(f32 *fs, uint8_t *buff, uint32_t sector, uint32_t count) {
+    (void)fs;
+    ata_pio_write48(sector, count, buff);
+}
+
 static uint16_t readi16(uint8_t *buff, size_t offset)
 {
     uint8_t *ubuff = buff + offset;
@@ -27,6 +32,13 @@ static inline uint32_t readi32(uint8_t *buff, size_t offset) {
         ((ubuff[2] << 16) & 0x00FF0000) |
         ((ubuff[1] << 8) & 0x0000FF00) |
         (ubuff[0] & 0x000000FF);
+}
+
+static inline void writei32(uint8_t *buff, size_t offset, uint32_t v) {
+    buff[offset] = v & 0xFF;
+    buff[offset + 1] = (v >> 8) & 0xFF;
+    buff[offset + 2] = (v >> 16) & 0xFF;
+    buff[offset + 3] = (v >> 24) & 0xFF;
 }
 
 static uint8_t checksum_fname(char *fname) {
@@ -88,6 +100,23 @@ void getCluster(f32 *fs, uint8_t *buff, uint32_t cluster_number) { // static
 
 uint32_t get_next_cluster_id(f32 *fs, uint32_t cluster) { // static
     return fs->FAT[cluster] & 0x0FFFFFFF;
+}
+
+static void putCluster(f32 *fs, uint8_t *buff, uint32_t cluster_number) {
+    uint32_t sector = sector_for_cluster(fs, cluster_number);
+    putSector(fs, buff, sector, fs->bpb.sectors_per_cluster);
+}
+
+static void flush_fat(f32 *fs) {
+    uint8_t sector[512];
+    for (uint32_t copy = 0; copy < fs->bpb.FAT_count; copy++) {
+        for (uint32_t s = 0; s < fs->bpb.count_sectors_per_FAT32; s++) {
+            for (uint32_t i = 0; i < 128; i++) {
+                writei32(sector, i * 4, fs->FAT[s * 128 + i]);
+            }
+            putSector(fs, sector, fs->fat_begin_sector + copy * fs->bpb.count_sectors_per_FAT32 + s, 1);
+        }
+    }
 }
 
 static char *parse_long_name(uint8_t *entries, uint8_t entry_count) {
@@ -502,4 +531,249 @@ f32 *fat_open(char *path) {
 void fat_close(f32* fs) {
     free(fs->FAT);
     free(fs);
+}
+
+static int split_path(char *path, char **parts) {
+    int n = 0;
+    char *buff = malloc(32);
+    buff[0] = '\0';
+    int len = strlen(path);
+    for (int i = 0; i < len; i++) {
+        if (path[i] == '/') {
+            if (strlen(buff) == 0) {
+                continue;
+            }
+            if (n < 8) {
+                parts[n++] = buff;
+                buff = malloc(32);
+                buff[0] = '\0';
+            }
+            continue;
+        }
+        if (strlen(buff) < 31) {
+            int l = strlen(buff);
+            buff[l] = path[i];
+            buff[l + 1] = '\0';
+        }
+    }
+    if (strlen(buff) > 0) {
+        if (n < 8) {
+            parts[n++] = buff;
+        } else {
+            free(buff);
+        }
+    } else {
+        free(buff);
+    }
+    return n;
+}
+
+static void free_parts(char **parts, int n) {
+    for (int i = 0; i < n; i++) {
+        free(parts[i]);
+    }
+}
+
+static void print_ls_entry(dir_entry *e) {
+    if ((e->dir_attrs & VolumeID) && !(e->dir_attrs & DIRECTORY)) {
+        return;
+    }
+    if (e->dir_attrs & DIRECTORY) {
+        printf("%s/ <DIR>\n", e->name);
+    } else {
+        printf("%s %d\n", e->name, e->file_size);
+    }
+}
+
+int fat_list(char *path) {
+    char *parts[8];
+    int n = split_path(path, parts);
+    if (path[0] != '/') {
+        free_parts(parts, n);
+        return -1;
+    }
+    f32 *fs = fat_open(path);
+    if (!fs) {
+        free_parts(parts, n);
+        return -1;
+    }
+    int rc = -1;
+    directory dir;
+    populate_root_dir(fs, &dir);
+    if (n == 0) {
+        for (uint32_t i = 0; i < dir.num_entries; i++) {
+            print_ls_entry(&dir.entries[i]);
+        }
+        rc = 0;
+        free_directory(fs, &dir);
+    } else {
+        int depth = 0;
+        int live = 1;
+        while (live && depth < n) {
+            dir_entry *m = NULL;
+            for (uint32_t e = 0; e < dir.num_entries; e++) {
+                if (strcasecmp(dir.entries[e].name, parts[depth]) == 0) {
+                    m = &dir.entries[e];
+                    break;
+                }
+            }
+            if (!m) {
+                live = 0;
+                break;
+            }
+            if (depth == n - 1) {
+                if (m->dir_attrs & DIRECTORY) {
+                    uint32_t cl = m->first_cluster;
+                    free_directory(fs, &dir);
+                    populate_dir(fs, &dir, cl);
+                    for (uint32_t k = 0; k < dir.num_entries; k++) {
+                        print_ls_entry(&dir.entries[k]);
+                    }
+                    free_directory(fs, &dir);
+                } else {
+                    print_ls_entry(m);
+                    free_directory(fs, &dir);
+                }
+                rc = 0;
+                live = 0;
+            } else {
+                if (!(m->dir_attrs & DIRECTORY)) {
+                    live = 0;
+                    break;
+                }
+                uint32_t cl = m->first_cluster;
+                free_directory(fs, &dir);
+                populate_dir(fs, &dir, cl);
+                depth++;
+            }
+        }
+        if (rc != 0) {
+            free_directory(fs, &dir);
+        }
+    }
+    free_parts(parts, n);
+    fat_close(fs);
+    return rc;
+}
+
+int fat_remove(char *path) {
+    char *parts[8];
+    int n = split_path(path, parts);
+    if (path[0] != '/' || n == 0) {
+        free_parts(parts, n);
+        return -1;
+    }
+    f32 *fs = fat_open(path);
+    if (!fs) {
+        free_parts(parts, n);
+        return -1;
+    }
+    int rc = -1;
+    uint32_t parent = fs->bpb.cluster_number_root_dir;
+    int ok = 1;
+    for (int i = 0; i < n - 1 && ok; i++) {
+        directory dir;
+        populate_dir(fs, &dir, parent);
+        uint32_t next = 0;
+        for (uint32_t e = 0; e < dir.num_entries; e++) {
+            if ((dir.entries[e].dir_attrs & DIRECTORY) && strcasecmp(dir.entries[e].name, parts[i]) == 0) {
+                next = dir.entries[e].first_cluster;
+                break;
+            }
+        }
+        free_directory(fs, &dir);
+        if (next < 2) {
+            ok = 0;
+        } else {
+            parent = next;
+        }
+    }
+    if (ok) {
+        uint8_t *buf = malloc(fs->cluster_size);
+        uint32_t cluster = parent;
+        uint32_t target_cluster = 0;
+        uint32_t target_off = 0;
+        uint32_t target_slots = 0;
+        uint32_t first = 0;
+        uint8_t attrs = 0;
+        int state = 0;
+        while (state == 0) {
+            getCluster(fs, buf, cluster);
+            uint8_t *p = buf;
+            uint8_t *end = buf + fs->cluster_size;
+            while (p < end) {
+                if (*p == 0x00) {
+                    state = 1;
+                    break;
+                }
+                if (*p == 0xE5) {
+                    p += 32;
+                    continue;
+                }
+                dir_entry tmp;
+                uint8_t *q = read_dir_entry(fs, p, end, &tmp);
+                if (!q) {
+                    state = 1;
+                    break;
+                }
+                if (strcasecmp(tmp.name, parts[n - 1]) == 0) {
+                    target_cluster = cluster;
+                    target_off = p - buf;
+                    target_slots = (q - p) / 32;
+                    attrs = tmp.dir_attrs;
+                    first = tmp.first_cluster;
+                    free(tmp.name);
+                    state = 2;
+                    break;
+                }
+                free(tmp.name);
+                p = q;
+            }
+            if (state != 0) {
+                break;
+            }
+            uint32_t nx = get_next_cluster_id(fs, cluster);
+            if (nx < 2 || nx >= EOC) {
+                break;
+            }
+            cluster = nx;
+        }
+        if (state == 2) {
+            if (attrs & DIRECTORY) {
+                rc = -2;
+            } else {
+                uint32_t c = first;
+                while (c >= 2 && c < EOC) {
+                    uint32_t nx = fs->FAT[c] & 0x0FFFFFFF;
+                    fs->FAT[c] = 0;
+                    c = nx;
+                }
+                uint8_t *wbuf = malloc(fs->cluster_size);
+                uint32_t cc = target_cluster;
+                uint32_t co = target_off;
+                getCluster(fs, wbuf, cc);
+                for (uint32_t k = 0; k < target_slots; k++) {
+                    if (co >= fs->cluster_size) {
+                        putCluster(fs, wbuf, cc);
+                        cc = get_next_cluster_id(fs, cc);
+                        if (cc < 2 || cc >= EOC) {
+                            break;
+                        }
+                        getCluster(fs, wbuf, cc);
+                        co = 0;
+                    }
+                    wbuf[co] = 0xE5;
+                    co += 32;
+                }
+                putCluster(fs, wbuf, cc);
+                free(wbuf);
+                flush_fat(fs);
+                rc = 0;
+            }
+        }
+        free(buf);
+    }
+    free_parts(parts, n);
+    fat_close(fs);
+    return rc;
 }

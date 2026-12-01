@@ -184,6 +184,43 @@ void new_shell() {
 			test_drawing();
 		} else if(strcmp(cmd, "testmenu") == 0) {
 			test_menu();
+		} else if(strcmp(cmd, "help") == 0) {
+			printf("Commands: bootinfo testdraw testmenu ls cat rm help\n");
+		} else if(strcmp(cmd, "ls") == 0) {
+			char *target = "/";
+			if(argc > 1)
+				target = args[1];
+			if(fat_list(target) != 0)
+				printf("ls: no such file or directory\n");
+		} else if(strcmp(cmd, "cat") == 0) {
+			if(argc < 2) {
+				printf("Usage: cat <file>\n");
+			} else {
+				FILE *f = fopen(args[1], "r");
+				if(!f) {
+					printf("cat: no such file\n");
+				} else {
+					char *b = malloc(513);
+					size_t r;
+					while((r = fread(b, 1, 512, f)) > 0) {
+						b[r] = '\0';
+						printf("%s", b);
+					}
+					free(b);
+					fclose(f);
+					printf("\n");
+				}
+			}
+		} else if(strcmp(cmd, "rm") == 0) {
+			if(argc < 2) {
+				printf("Usage: rm <file>\n");
+			} else {
+				int rmc = fat_remove(args[1]);
+				if(rmc == -1)
+					printf("rm: no such file\n");
+				else if(rmc == -2)
+					printf("rm: is a directory\n");
+			}
 		} else {
 			printf("Unknown command: %s\n", cmd);
 		}
